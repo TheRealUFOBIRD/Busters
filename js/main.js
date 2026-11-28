@@ -243,7 +243,7 @@ function loop() {
     fx.fear = 0.08;
   } else {
     if (!paused || net.online) {
-      if (mode === 'playing' && !paused) player.update(dt, input, game);
+      if (mode === 'playing' && !paused) { input.poll(dt); player.update(dt, input, game); }
       else if (mode === 'playing') player.update(dt, { mouse: { dx: 0, dy: 0 }, down: () => false, hit: () => false }, game);
       if (mode === 'dead' && !jumpscare) spectate(dt);
       game.update(dt);

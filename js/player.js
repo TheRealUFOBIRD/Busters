@@ -98,7 +98,7 @@ export class Player {
     this.flashModel.add(this.spot, this.spotTarget); this.spot.target = this.spotTarget;
     // faint fill so close surfaces in the beam scatter some light back
     this.fill = new THREE.PointLight(0xffe8c8, 0.5, 4, 2);
-    this.fill.position.set(0, 0, -0.5); this.flashModel.add(this.fill);
+    this.fill.position.set(0, 0, -1.1); this.flashModel.add(this.fill);
     this.applySettings();
   }
   applySettings() {
