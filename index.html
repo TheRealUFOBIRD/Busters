@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BUSTERS – Blackwood Manor</title>
+  <meta name="description" content="BUSTERS – a first-person co-op horror game for up to 6 players. Enter Blackwood Manor, find the cursed relics and banish her." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>👻</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IM+Fell+English+SC&family=IM+Fell+English:ital@0;1&family=Special+Elite&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css" />
+  <script type="importmap">
+  { "imports": {
+      "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+      "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  } }
+  </script>
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js" defer></script>
+</head>
+<body>
+  <canvas id="game"></canvas>
+  <div id="noise-overlay"></div>
+
+  <!-- ============ LOADING ============ -->
+  <section id="loading" class="screen active">
+    <div class="loading-inner">
+      <h1 class="title small">BUSTERS</h1>
+      <div class="bar"><div id="load-fill"></div></div>
+      <p id="load-text">Lighting the candles…</p>
+      <p class="tip" id="load-tip"></p>
+    </div>
+  </section>
+
+  <!-- ============ MAIN MENU ============ -->
+  <section id="menu" class="screen">
+    <div class="menu-left">
+      <h1 class="title" data-text="BUSTERS">BUSTERS</h1>
+      <p class="subtitle">Blackwood Manor · <em>est. 1891</em></p>
+      <nav class="menu-buttons">
+        <button data-action="solo">Enter Alone</button>
+        <button data-action="host">Host Séance <span class="hint">co-op · up to 6</span></button>
+        <button data-action="join">Join Séance</button>
+        <button data-action="settings">Settings</button>
+        <button data-action="howto">How to Survive</button>
+        <button data-action="credits">Credits</button>
+      </nav>
+      <label class="name-field">Your name
+        <input id="player-name" maxlength="16" placeholder="Unnamed Buster" autocomplete="off" spellcheck="false" />
+      </label>
+    </div>
+    <div class="menu-foot">v1.0 · press <kbd>F11</kbd> for fullscreen · headphones recommended</div>
+  </section>
+
+  <!-- ============ JOIN ============ -->
+  <section id="join" class="screen panel-screen">
+    <div class="panel">
+      <h2>Join a Séance</h2>
+      <p class="muted">Ask the host for the five-letter lobby code.</p>
+      <input id="join-code" class="code-input" maxlength="5" placeholder="XXXXX" autocomplete="off" spellcheck="false" />
+      <p id="join-error" class="error"></p>
+      <div class="row">
+        <button class="ghost-btn" data-back>Back</button>
+        <button id="join-go" class="primary">Join</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ LOBBY ============ -->
+  <section id="lobby" class="screen panel-screen">
+    <div class="panel wide">
+      <h2>The Séance Circle</h2>
+      <div class="lobby-code" id="lobby-code-wrap">
+        <span class="muted">Lobby code</span>
+        <div><span id="lobby-code">-----</span><button id="copy-code" class="tiny">Copy</button></div>
+        <span class="muted small">Share it with up to 5 friends</span>
+      </div>
+      <ul id="lobby-players" class="players"></ul>
+      <div class="lobby-opts" id="lobby-opts">
+        <label>Difficulty
+          <select id="difficulty">
+            <option value="0.8">Whisper (easy)</option>
+            <option value="1" selected>Haunting (normal)</option>
+            <option value="1.25">Nightmare (hard)</option>
+          </select>
+        </label>
+      </div>
+      <p id="lobby-status" class="muted"></p>
+      <div class="row">
+        <button class="ghost-btn" id="lobby-leave">Leave</button>
+        <button id="lobby-ready">Ready</button>
+        <button id="lobby-start" class="primary">Begin</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ SETTINGS ============ -->
+  <section id="settings" class="screen panel-screen">
+    <div class="panel wide">
+      <h2>Settings</h2>
+      <div class="tabs">
+        <button class="tab active" data-tab="graphics">Graphics</button>
+        <button class="tab" data-tab="audio">Audio</button>
+        <button class="tab" data-tab="controls">Controls</button>
+        <button class="tab" data-tab="gameplay">Gameplay</button>
+      </div>
+      <div class="tab-body" id="settings-body"></div>
+      <div class="row">
+        <button class="ghost-btn" id="settings-reset">Reset</button>
+        <button class="primary" data-back>Done</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ HOW TO ============ -->
+  <section id="howto" class="screen panel-screen">
+    <div class="panel wide letter">
+      <h2>A Letter, Found on the Porch</h2>
+      <p class="letter-text">
+        <em>To whoever is foolish enough to come here,</em><br><br>
+        She still walks these halls — Eleanor Blackwood, who never left. Her curse is bound to the
+        <b>cursed relics</b> hidden somewhere in the manor. Gather them all, then carry the rite to the
+        <b>ritual circle in the cellar</b> and hold your ground until the banishing is complete.<br><br>
+        She sleeps between her hunts. When the lights die and the air turns cold, <b>she is hunting</b>.
+        Run, hide in wardrobes and closets, or hold your <b>focused beam</b> on her face to drive her away — but
+        batteries are scarce. If she takes one of you, the others may still pull them back, if they are quick.<br><br>
+        <em>— J.</em>
+      </p>
+      <div class="controls-grid">
+        <div><kbd>W A S D</kbd> move</div><div><kbd>Shift</kbd> sprint</div><div><kbd>Ctrl</kbd>/<kbd>C</kbd> sneak</div>
+        <div><kbd>Space</kbd> jump</div><div><kbd>E</kbd> interact / hide / revive</div><div><kbd>F</kbd>/<kbd>LMB</kbd> flashlight</div>
+        <div><kbd>RMB</kbd> focus beam</div><div><kbd>T</kbd> chat</div><div><kbd>Esc</kbd> pause</div>
+      </div>
+      <div class="row"><button class="primary" data-back>Understood</button></div>
+    </div>
+  </section>
+
+  <!-- ============ CREDITS ============ -->
+  <section id="credits" class="screen panel-screen">
+    <div class="panel">
+      <h2>Credits</h2>
+      <p>Game, code, procedural textures &amp; procedural audio: the BUSTERS team.</p>
+      <p>Ghost model: <em>"The Unvermeidlich Ghost – Darkness of Eclipse"</em> (Sketchfab), supplied by the project owner. Custom animations (Roam, Search, Hunt, Scream, Attack, Stunned, Idle) authored in code on its rig.</p>
+      <p>Built with <a href="https://threejs.org" target="_blank" rel="noopener">three.js</a> and <a href="https://peerjs.com" target="_blank" rel="noopener">PeerJS</a>.</p>
+      <div class="row"><button class="primary" data-back>Back</button></div>
+    </div>
+  </section>
+
+  <!-- ============ HUD ============ -->
+  <section id="hud" class="screen hud">
+    <div id="crosshair"></div>
+    <div id="prompt"></div>
+    <div id="hold-ring"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="16" /></svg></div>
+    <div id="objective"><span class="label">Objective</span><span id="objective-text"></span></div>
+    <div id="relics"></div>
+    <div id="room-name"></div>
+    <div class="meters">
+      <div class="meter"><span>Stamina</span><div class="m"><div id="stamina-fill"></div></div></div>
+      <div class="meter"><span>Battery</span><div class="m"><div id="battery-fill"></div></div></div>
+    </div>
+    <ul id="team"></ul>
+    <ul id="feed"></ul>
+    <div id="chat"><input id="chat-input" maxlength="120" placeholder="Say something…" autocomplete="off" /></div>
+    <div id="fps"></div>
+    <div id="hidden-vignette"><span>Hiding — press <kbd>E</kbd> to leave</span></div>
+    <div id="ritual-bar"><span>Banishing</span><div class="m"><div id="ritual-fill"></div></div></div>
+  </section>
+
+  <!-- ============ PAUSE ============ -->
+  <section id="pause" class="screen panel-screen">
+    <div class="panel">
+      <h2>Paused</h2>
+      <p class="muted small" id="pause-note"></p>
+      <div class="menu-buttons center">
+        <button id="resume">Resume</button>
+        <button data-action="settings">Settings</button>
+        <button data-action="howto">How to Survive</button>
+        <button id="quit">Leave to Menu</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ DEATH / SPECTATE ============ -->
+  <section id="dead" class="screen">
+    <div class="dead-inner">
+      <h1 class="blood">She Took You</h1>
+      <p id="dead-sub" class="muted">Your friends can still revive you — hold on.</p>
+      <p id="spectating" class="muted small"></p>
+    </div>
+  </section>
+
+  <!-- ============ END ============ -->
+  <section id="end" class="screen panel-screen">
+    <div class="panel wide end-panel">
+      <h1 id="end-title" class="blood">Defeat</h1>
+      <p id="end-text"></p>
+      <ul id="end-stats" class="stats"></ul>
+      <div class="row"><button class="primary" id="end-menu">Return to Menu</button></div>
+    </div>
+  </section>
+
+  <div id="click-to-play" class="screen"><p>Click to continue</p></div>
+  <div id="toast"></div>
+
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
