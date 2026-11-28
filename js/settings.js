@@ -2,6 +2,7 @@
 const KEY = 'busters.settings.v1';
 
 export const DEFAULTS = {
+  v: 2,
   name: '',
   sensitivity: 1.0,     // 0.2 .. 3
   invertY: false,
@@ -15,7 +16,7 @@ export const DEFAULTS = {
   shadows: true,
   bloom: true,
   filmGrain: true,
-  ao: false,
+  ao: true,
   motionBlur: false,
   brightness: 1.0,      // 0.6 .. 1.6 (gamma-ish exposure)
   resolutionScale: 1.0, // 0.5 .. 1
@@ -28,6 +29,7 @@ export const settings = load();
 function load() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) || '{}');
+    if ((s.v || 1) < 2) { s.ao = true; s.v = 2; } // v2: ambient occlusion on by default
     return { ...structuredClone(DEFAULTS), ...s, keys: { ...DEFAULTS.keys, ...(s.keys || {}) } };
   } catch { return structuredClone(DEFAULTS); }
 }

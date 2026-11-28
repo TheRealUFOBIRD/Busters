@@ -2,6 +2,10 @@
 // userData.uvScale = meters per texture repeat (used by builder world-space UVs).
 import * as THREE from 'three';
 import { makeTexSet, makeDecal } from './textures.js';
+import { settings } from './settings.js';
+
+// surfaces that fill the screen get 1024px textures on Ultra
+const HI_RES = new Set(['woodFloor', 'wallpaper', 'plaster', 'brick', 'stone', 'carpet', 'tile', 'panel', 'siding', 'shingles', 'concrete', 'grass']);
 
 const HAS_DOM = typeof document !== 'undefined';
 
@@ -98,7 +102,8 @@ export function getMat(name) {
     m.userData.uvScale = 1;
   } else if (LIB[name]) {
     const [recipe, opts, uvScale, extra, fallback] = LIB[name];
-    const set = HAS_DOM ? makeTexSet(recipe, opts) : null;
+    const o2 = settings.quality === 'ultra' && HI_RES.has(recipe) ? { ...opts, size: 1024 } : opts;
+    const set = HAS_DOM ? makeTexSet(recipe, o2) : null;
     m = new THREE.MeshStandardMaterial({ color: set ? 0xffffff : fallback, roughness: 1, metalness: 0, ...extra });
     if (set) { m.map = set.map; m.normalMap = set.normalMap; m.roughnessMap = set.roughnessMap; m.normalScale.set(1, 1); }
     m.userData.uvScale = uvScale;

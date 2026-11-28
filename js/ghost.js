@@ -4,6 +4,23 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { audio } from './audio.js';
 
 const GHOST_HEIGHT = 2.25;
+
+// Ethereal ghost shader chunks: cold fresnel rim + noise dissolve with a glowing edge.
+const GHOST_FRAG_HEAD = `#include <common>
+uniform float uRim, uDissolve, uTime;
+varying vec3 vGP;
+float gh(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float gn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(gh(i), gh(i + vec3(1,0,0)), f.x), mix(gh(i + vec3(0,1,0)), gh(i + vec3(1,1,0)), f.x), f.y),
+             mix(mix(gh(i + vec3(0,0,1)), gh(i + vec3(1,0,1)), f.x), mix(gh(i + vec3(0,1,1)), gh(i + vec3(1,1,1)), f.x), f.y), f.z); }`;
+const GHOST_FRAG_DISSOLVE = `#include <alphatest_fragment>
+float dn = gn(vGP + vec3(0.0, uTime * 0.6, 0.0)) * 0.7 + gn(vGP * 3.1) * 0.3;
+if (dn > uDissolve) discard;
+float burn = smoothstep(uDissolve - 0.08, uDissolve, dn) * step(uDissolve, 0.999);`;
+const GHOST_FRAG_RIM = `#include <emissivemap_fragment>
+float fr = 1.0 - abs(dot(normalize(vViewPosition), normal));
+totalEmissiveRadiance += vec3(0.32, 0.45, 1.0) * pow(fr, 2.6) * uRim * (0.8 + 0.2 * sin(uTime * 3.0));
+totalEmissiveRadiance += vec3(0.5, 0.7, 1.4) * burn * 2.5;`;
 const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
 
 // ---------------------------------------------------------------------------
@@ -139,6 +156,7 @@ export class Ghost {
     this.glow.position.set(0, 1.6, 0.3);
     this.root.add(this.glow);
     this.headLookTarget = null;
+    this.fxU = { uRim: { value: 1.2 }, uDissolve: { value: 1 }, uTime: { value: 0 } };
   }
 
   async load(url, onProgress) {
@@ -166,6 +184,18 @@ export class Ghost {
         m.emissive = new THREE.Color(0x0a1030); m.emissiveIntensity = 0.6;
         if (m.name === 'Body') { m.color = new THREE.Color(0.72, 0.74, 0.8); }
         m.alphaTest = 0.02;
+        // ethereal shader: cold fresnel rim + noisy dissolve when (de)materialising
+        m.onBeforeCompile = (sh) => {
+          sh.uniforms.uRim = this.fxU.uRim; sh.uniforms.uDissolve = this.fxU.uDissolve; sh.uniforms.uTime = this.fxU.uTime;
+          sh.vertexShader = sh.vertexShader
+            .replace('#include <common>', '#include <common>\nvarying vec3 vGP;')
+            .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGP = position * 6.0;');
+          sh.fragmentShader = sh.fragmentShader
+            .replace('#include <common>', GHOST_FRAG_HEAD)
+            .replace('#include <alphatest_fragment>', GHOST_FRAG_DISSOLVE)
+            .replace('#include <emissivemap_fragment>', GHOST_FRAG_RIM);
+        };
+        m.needsUpdate = true;
         this.mats.push(m);
       }
       if (o.isBone) o.userData.rest = o.quaternion.clone();
@@ -243,7 +273,9 @@ export class Ghost {
   setOpacity(a) {
     this.alpha = a;
     if (!this.mats) return;
-    for (const m of this.mats) m.opacity = (m.userData.baseOpacity ?? 1) * a;
+    // dissolve carries most of the fade; opacity only softens the last part
+    this.fxU.uDissolve.value = Math.min(1.0001, a * 1.05);
+    for (const m of this.mats) m.opacity = (m.userData.baseOpacity ?? 1) * Math.min(1, 0.35 + a * 0.75);
     this.model.visible = a > 0.01;
     for (const e of this.eyes) e.material.opacity = a;
     this.glow.intensity = a * 1.6;
@@ -268,6 +300,7 @@ export class Ghost {
     for (const b of [this.neck, this.head]) if (b && b.userData.base) b.quaternion.copy(b.userData.base);
     const speedMul = this.state === 'chase' ? 1.25 : 1;
     this.mixer.update(dt * speedMul);
+    this.fxU.uTime.value = performance.now() / 1000;
     // float bob
     const t = performance.now() / 1000;
     this.model.position.y += (Math.sin(t * 1.7) * 0.05 - (this._bob || 0)); this._bob = Math.sin(t * 1.7) * 0.05;

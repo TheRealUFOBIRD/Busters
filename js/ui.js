@@ -64,11 +64,11 @@ export function esc(s) { return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&a
 const KEY_LABELS = { forward: 'Move forward', back: 'Move back', left: 'Strafe left', right: 'Strafe right', sprint: 'Sprint', crouch: 'Sneak', jump: 'Jump', interact: 'Interact', flashlight: 'Flashlight' };
 const SETTINGS_DEF = {
   graphics: [
-    { k: 'quality', label: 'Quality preset', type: 'select', opts: [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']] },
+    { k: 'quality', label: 'Quality preset (texture detail on reload)', type: 'select', opts: [['low', 'Low'], ['medium', 'Medium'], ['high', 'High'], ['ultra', 'Ultra']] },
     { k: 'resolutionScale', label: 'Resolution scale', type: 'range', min: 0.5, max: 1, step: 0.05, fmt: (v) => Math.round(v * 100) + '%' },
     { k: 'shadows', label: 'Dynamic shadows', type: 'toggle' },
     { k: 'bloom', label: 'Bloom', type: 'toggle' },
-    { k: 'ao', label: 'Ambient occlusion (heavy)', type: 'toggle' },
+    { k: 'ao', label: 'Ambient occlusion', type: 'toggle' },
     { k: 'filmGrain', label: 'Film grain', type: 'toggle' },
     { k: 'brightness', label: 'Brightness', type: 'range', min: 0.6, max: 1.8, step: 0.05, fmt: (v) => v.toFixed(2) },
     { k: 'fov', label: 'Field of view', type: 'range', min: 60, max: 100, step: 1, fmt: (v) => v + '°' },

@@ -100,5 +100,5 @@ export class RemotePlayer {
     this.spot.angle = s.fo ? 0.3 : 0.5;
     this.flash.userData.lens.emissiveIntensity = s.f ? 3 : 0.05;
   }
-  dispose() { this.root.parent && this.root.parent.remove(this.root); }
+  dispose() { this.root.parent && this.root.parent.remove(this.root); if (this.beam) { this.beam.dispose(); this.beam = null; } }
 }

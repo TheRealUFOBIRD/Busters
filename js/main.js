@@ -12,6 +12,7 @@ import { audio } from './audio.js';
 import { ui, initUI } from './ui.js';
 import { buildMap } from './map/index.js';
 import { LEVEL } from './map/layout.js';
+import { Beam, BounceLight, GroundMist, Grass } from './fx.js';
 
 const TIPS = [
   'She hears you sprint. She rarely hears you sneak.',
@@ -35,6 +36,8 @@ let paused = false;
 const clock = new THREE.Clock();
 let fpsAcc = 0, fpsN = 0;
 let jumpscare = null;
+let fx = null;
+const _o = new THREE.Vector3(), _t = new THREE.Vector3(), _dir = new THREE.Vector3();
 
 async function boot() {
   try {
@@ -54,10 +57,13 @@ async function boot() {
     await ghost.load('assets/ghost.glb', (e) => { if (e.total) setLoad(0.45 + 0.4 * (e.loaded / e.total)); });
     setLoad(0.88, 'Lighting the candles…');
     player = new Player(R, world);
+    setLoad(0.9, 'Letting the mist roll in…');
+    await frame();
+    fx = { beam: new Beam(R.scene), bounce: new BounceLight(R.scene), mist: new GroundMist(R.scene), grass: new Grass(R.scene, world) };
     net = new Net();
     game = new Game({ renderer: R, world, map, ghost, player, input, net });
     wireGame();
-    window.__busters = { R, world, map, ghost, player, game, net, audio, THREE };
+    window.__busters = { R, world, map, ghost, player, game, net, audio, THREE, fx, input };
     // warm up shaders
     R.renderer.compile(R.scene, R.camera);
     setLoad(1, 'Enter, if you dare.');
@@ -225,7 +231,7 @@ function loop() {
   for (const d of map.doors) d.update(dt);
   for (const u of map.updaters) { try { u(dt, R.clockT); } catch (e) {} }
 
-  let fx = { fear: 0, damage: 0, blackout: 0 };
+  let postFx = { fear: 0, damage: 0, blackout: 0 };
   if (mode === 'menu') {
     menuT += dt;
     const a = -0.35 + Math.sin(menuT * 0.03) * 0.35;
@@ -240,7 +246,7 @@ function loop() {
     if (!window.__dbgCam) ghost.setOpacity(0.6 + Math.sin(menuT * 0.7) * 0.25 * (Math.random() < 0.97 ? 1 : 0));
     R.updateLights(dt, cam.position, null, 0);
     R.updateDust(dt, cam.position);
-    fx.fear = 0.08;
+    postFx.fear = 0.08;
   } else {
     if (!paused || net.online) {
       if (mode === 'playing' && !paused) { input.poll(dt); player.update(dt, input, game); }
@@ -248,12 +254,12 @@ function loop() {
       if (mode === 'dead' && !jumpscare) spectate(dt);
       game.update(dt);
     }
-    if (jumpscare) { updateJumpscare(dt); fx.damage = Math.max(0, 0.6 - jumpscare.t * 0.3); fx.fear = 1; }
+    if (jumpscare) { updateJumpscare(dt); postFx.damage = Math.max(0, 0.6 - jumpscare.t * 0.3); postFx.fear = 1; }
     else {
-      fx.fear = player.fear * 0.9;
-      if (mode === 'dead') { fx.fear = 0.35; fx.damage = 0.12; }
+      postFx.fear = player.fear * 0.9;
+      if (mode === 'dead') { postFx.fear = 0.35; postFx.damage = 0.12; }
     }
-    if (game.huntBanner > 0) fx.blackout = Math.max(0, game.huntBanner - 2.6) * 1.5;
+    if (game.huntBanner > 0) postFx.blackout = Math.max(0, game.huntBanner - 2.6) * 1.5;
     ghost.updateVisual(dt, R.camera.position);
     R.updateLights(dt, R.camera.position, ghost.alpha > 0.2 ? ghost.pos : (game.lightSurge > 0 ? player.position : null), game.lightSurge > 0 ? 1 : game.relicsFound / Math.max(1, game.relicsTotal));
     R.updateDust(dt, R.camera.position);
@@ -263,10 +269,33 @@ function loop() {
     audio.updateAmbience(dt, player.fear, R.camera.position, game.indoors);
     input.endFrame();
   }
-  R.render(dt, fx);
+  updateFx(dt);
+  R.render(dt, postFx);
   // fps
   fpsAcc += dt; fpsN++;
   if (fpsAcc > 0.5) { const el = document.getElementById('fps'); el.textContent = settings.showFps ? Math.round(fpsN / fpsAcc) + ' fps' : ''; fpsAcc = 0; fpsN = 0; }
+}
+
+function beamFrom(spot, target) {
+  spot.getWorldPosition(_o); target.getWorldPosition(_t);
+  return _dir.copy(_t).sub(_o).normalize();
+}
+function updateFx(dt) {
+  if (!fx) return;
+  const t = R.clockT;
+  fx.mist.update(dt, R.camera, t);
+  fx.grass.update(t);
+  const inGame = mode === 'playing' || mode === 'dead';
+  const localOn = inGame && player.alive && !player.hidden ? player.spot.intensity : 0;
+  if (localOn > 0) { const d = beamFrom(player.spot, player.spotTarget); fx.beam.update(dt, world, _o, d, player.spot.angle, localOn, t); fx.bounce.update(dt, world, _o, d, localOn); }
+  else { fx.beam.update(dt, world, _o, _dir, 0, 0, t); fx.bounce.update(dt, world, _o, _dir, 0); }
+  for (const p of game.players.values()) {
+    const r = p.remote; if (!r) continue;
+    if (!r.beam) r.beam = new Beam(R.scene, 0xfff1d6, 0.8);
+    const on = r.root.visible ? r.spot.intensity : 0;
+    if (on > 0) { const d = beamFrom(r.spot, r.spotTarget); r.beam.update(dt, world, _o, d, r.spot.angle, on, t); }
+    else r.beam.update(dt, world, _o, _dir, 0, 0, t);
+  }
 }
 
 function spectate(dt) {
